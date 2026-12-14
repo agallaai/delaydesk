@@ -9,6 +9,7 @@
 ![Project](https://img.shields.io/badge/project-P2--DELAYDESK-FF5B1F?style=for-the-badge)
 ![Domain](https://img.shields.io/badge/domain-airline%20claims%20%C2%B7%20EU261-111111?style=for-the-badge)
 ![Pattern](https://img.shields.io/badge/pattern-human%20in%20the%20loop-1f6feb?style=for-the-badge)
+![Level](https://img.shields.io/badge/level-intermediate-8250df?style=for-the-badge)
 
 [Problem Statement](PROBLEM_STATEMENT.md) &nbsp;|&nbsp; [Learning Path](docs/LEARNING_PATH.md) &nbsp;|&nbsp; [The Data](data/README.md) &nbsp;|&nbsp; [What to Submit](docs/SUBMISSION.md) &nbsp;|&nbsp; [Walkthrough Video](https://fnusatvik07.github.io/p2-delaydesk/video/)
 
@@ -86,7 +87,8 @@ The mentors hold **30 hidden claims**. Your final grade uses them.
 ```bash
 git clone https://github.com/fnusatvik07/p2-delaydesk.git
 cd p2-delaydesk
-python3.12 -m venv .venv && source .venv/bin/activate
+python3 --version                       # must be 3.11 or newer (use python3.12 if not)
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export OPENAI_API_KEY=...            # or any provider init_chat_model supports, see DELAYDESK_MODEL
 
@@ -114,10 +116,9 @@ Then read the [Claims Handbook](data/docs/company/claims_handbook_v5.md), decide
 | 3 | **ask_officer**: `interrupt()` inside a tool | Class 17 (34:47) |
 | 4 | **Durable pause**: SQLite checkpointer, kill the process, resume from a new one | Class 10, Class 17 (06:21, 26:01) |
 | 5 | **Idempotent payments**: resume never pays twice | Class 17 (50:38), [LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) |
-| 6 | **Officer notes** in a long-term store, used on later claims | Class 12, Class 13 |
-| 7 | **Runaway guard**: model or tool call limits | Class 22 (32:51) |
+| 6 | **Runaway guard**: model or tool call limits | Class 22 (32:51) |
 
-Full details and the traps in the [Problem Statement](PROBLEM_STATEMENT.md).
+Stretch goals (officer notes in long-term memory, time travel, PII middleware, an MCP server and more) and the traps are in the [Problem Statement](PROBLEM_STATEMENT.md).
 
 <br>
 

@@ -1,6 +1,6 @@
 # DelayDesk: Problem Statement
 
-**Project 2 · `P2-DELAYDESK` · Tue 15 Dec to Sun 27 Dec 2026**
+**Project 2 · `P2-DELAYDESK` · Intermediate · Tue 15 Dec to Sun 27 Dec 2026**
 
 ## 1. The situation
 
@@ -26,7 +26,7 @@ Leadership wants an agent to do the legwork. Legal and Finance agreed on **one c
 3. **Stops for a Claims Officer** whenever the approval matrix requires it (Handbook section 8). The officer can **approve, edit or reject**. The agent can also **ask the officer a question** when the records disagree.
 4. **Waits durably.** The paused claim lives in a checkpointer database. Kill the process, come back tomorrow, and resume exactly where it stopped.
 5. **Acts safely.** It pays with an **idempotency key**, so a re-run or a resume never pays twice, and sends the decision letter.
-6. **Learns from the officer.** When an officer edits a decision and leaves a note, the note goes into long-term memory and is used on similar claims.
+6. **Learns from the officer (stretch).** When an officer edits a decision and leaves a note, the note goes into long-term memory and is used on similar claims.
 
 Sprint 1 (RuleSmith) built an agent that learns from **tests**. Sprint 2 builds one that works for, and learns from, **a person**.
 
@@ -101,12 +101,12 @@ Each item names the class where it was taught. Rewatch that part before you buil
 - [ ] **An `ask_officer` tool** that pauses with `interrupt()` and uses the answer. *Class 17 (34:47 to 44:52); [docs: review tool calls](https://docs.langchain.com/oss/python/langgraph/interrupts)*
 - [ ] **A durable checkpointer** (`SqliteSaver`), one `thread_id` per claim, and a demo that **kills the process while a claim waits for an officer and resumes it from a new process**. *Class 10 (37:35 to 1:21:38), Class 17 (06:21, 26:01)*
 - [ ] **Idempotent payments**: every `send_payment` call carries a key built from claim, passenger and kind. Show that a resume or re-run does not pay twice. *Class 17 (50:38); [docs: rules of interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)*
-- [ ] **Officer notes in long-term memory**: when the officer edits or rejects, save a one-line note in a LangGraph store and give relevant notes to the agent on later claims. *Class 12 (18:54 to 54:11), Class 13 (16:34 to 1:35:08)*
 - [ ] **A runaway guard**: a model call limit or tool call limit. *Class 22 (32:51 to 37:23)*
 - [ ] **All 60 claims run** with `starter/run_batch.py` and are scored with `harness/score.py`.
 
 ## 7. Stretch goals
 
+- [ ] **Officer notes in long-term memory**: when the officer edits or rejects, save a one-line note in a LangGraph store and give relevant notes to the agent on later claims. *Class 12 (18:54 to 54:11), Class 13 (16:34 to 1:35:08)*
 - [ ] **Time travel after a correction**: an officer changes one fact; fork the claim's thread from the checkpoint before the decision and re-run only from there. *Class 16 (53:21 to 59:34); [docs: time travel](https://docs.langchain.com/oss/python/langgraph/use-time-travel)*
 - [ ] **PII middleware**: keep IBANs and emails away from the model while tools still use them. *Class 22 (38:25), Class 28 (35:26 to 53:43)*
 - [ ] **Serve your tools from a FastMCP server** and load them with `MultiServerMCPClient`. *Class 9 (1:33:01), Class 15 (44:54 to 1:00:39)*

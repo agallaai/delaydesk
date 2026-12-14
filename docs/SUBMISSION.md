@@ -27,26 +27,24 @@
 3. **Three claims your agent got right that are easy to get wrong**, with the evidence it used.
 4. **Three claims it still gets wrong**, and why you think so.
 5. **Your officer gate**: what you gated, what you did not, and one case where you changed your mind.
-6. **Officer notes**: one note an officer left, and a later claim where the agent used it.
-7. **What you tried that did not help.**
+6. **What you tried that did not help.**
+7. **Stretch goals** you built, if any (for example officer notes: one note and a later claim that used it).
 
 ## How you are graded
 
 | Area | Weight |
 |:--|--:|
-| Human in the loop works as specified: gate A1 to A4, approve, edit and reject, ask_officer, durable pause and resume, no double payment | 30% |
+| Human in the loop works as specified: gate A1 to A4, approve, edit and reject, ask_officer, durable pause and resume, no double payment | 35% |
 | Decision quality on the **30 hidden claims**, run by mentors with the officer bot | 25% |
-| Tool design: deterministic calculations, clear tools, nothing hard-coded | 20% |
-| Officer notes in long-term memory, used on later claims | 10% |
+| Tool design: deterministic calculations, clear tools, nothing hard-coded | 25% |
 | Report and demo | 15% |
 
 ## Your demo video must show
 
 1. The architecture in 30 seconds.
-2. A claim that **pauses** for the officer. You, as the officer, **edit** the amount and leave a note.
+2. A claim that **pauses** for the officer. You, as the officer, **edit** the decision, and the edited version is what gets paid.
 3. You **kill the process** while another claim waits, start a new one, and **resume** it.
-4. A later claim where the agent **uses the officer's note**.
-5. Your score table, and one thing you learned about putting a human in an agent's loop.
+4. Your score table, and one thing you learned about putting a human in an agent's loop.
 
 ## How mentors run your agent on hidden claims
 

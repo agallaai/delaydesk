@@ -1,4 +1,4 @@
-"""DelayDesk tools. Two are done as examples; the rest are yours to build.
+"""DelayDesk tools. Three are done as examples; the rest are yours to build.
 
 Rules of thumb (Agent Builder, Class 2 at 56:00 and Class 9 at 1:15:07):
 - A tool does ONE job, has a clear name, typed arguments and a docstring the model can act on.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from datetime import datetime
 
 from langchain.tools import tool
 
@@ -50,12 +51,40 @@ def find_booking(pnr: str) -> dict:
     return {"found": True, "booking": dict(b), "passengers": pax, "segments": segs}
 
 
+def _minutes(start: str | None, end: str | None) -> int | None:
+    """Whole minutes from one UTC timestamp to another (None if either is missing)."""
+    if not start or not end:
+        return None
+    a, b = (datetime.fromisoformat(x.replace("Z", "+00:00")) for x in (start, end))
+    return round((b - a).total_seconds() / 60)
+
+
+@tool
+def get_flight(flight_no: str, dep_date_local: str) -> dict:
+    """Flight operations record for one flight (flight_no like "CVR 131" or "CVR131", local departure date YYYY-MM-DD).
+
+    Returns the schedule, status, aircraft, OCC remarks, delay codes, and the delays already computed in minutes:
+    departure_delay_min (off-block vs scheduled departure) and arrival_delay_at_door_min (first door open vs scheduled
+    arrival: the arrival time EU261 uses). touchdown_delay_min is included only so you can see why it must NOT be used.
+    Returns {"found": false} when there is no ops record (the archive starts in January 2025)."""
+    fn = " ".join(flight_no.upper().replace("CVR", "CVR ").split())
+    f = _db("ops").execute("select * from flights where flight_no = ? and dep_date_local = ?", (fn, dep_date_local)).fetchone()
+    if f is None:
+        return {"found": False, "flight_no": fn, "dep_date_local": dep_date_local}
+    codes = [dict(r) for r in _db("ops").execute("select iata_code, minutes, remark from delay_codes where flight_id = ? order by seq", (f["flight_id"],))]
+    return {"found": True, **{k: f[k] for k in ("flight_id", "flight_no", "dep_date_local", "origin", "destination", "operating_carrier",
+                                                "aircraft_reg", "status", "sched_dep_utc", "sched_arr_utc", "off_block_utc",
+                                                "first_door_open_utc", "cancel_decided_utc", "remarks")},
+            "departure_delay_min": _minutes(f["sched_dep_utc"], f["off_block_utc"]),
+            "arrival_delay_at_door_min": _minutes(f["sched_arr_utc"], f["first_door_open_utc"]),
+            "touchdown_delay_min": _minutes(f["sched_arr_utc"], f["touchdown_utc"]),
+            "delay_codes": codes}
+
+
 # ------------------------------------------------------------------ yours to build
 # Suggested set. Rename, merge or split them as you see fit, but keep the money-moving tools separate.
 #
 #  read_attachment(file_name)                  receipts, power of attorney, boarding pass text
-#  get_flight(flight_no, dep_date)             ops record: scheduled vs actual times, status, aircraft, remarks
-#                                              (tip: return the delays in minutes, computed in code)
 #  get_delay_causes(flight_id)                 delay codes + remarks, and the previous sector of the same aircraft
 #  get_boarding(pnr, pax_no)                   boarding, denied boarding, reaccommodation and notification records
 #  check_atfm(locations, start_utc, end_utc)   ATFM regulations from data/external/atfm_regulations.csv
@@ -72,4 +101,4 @@ def find_booking(pnr: str) -> dict:
 #  send_letter(...)                            corvia.services.send_letter
 
 
-TOOLS = [get_claim, find_booking]
+TOOLS = [get_claim, find_booking, get_flight]

@@ -12,8 +12,8 @@ Everything DelayDesk needs was taught in **Agent Builder** on Skool ([Classroom]
 | 4 | Wed 16 Dec | **#20** *Class 10: Persistence in LangGraph, Checkpointer* | 10:43 to 46:44 (checkpoints, threads, thread_id); 1:12:09 to 1:29:08 (get_state, history, SqliteSaver) | A claim that waits overnight |
 | 5 | Thu 17 Dec | **#32** *Class 17: Human in the Loop* | **The whole class** (61 minutes). Key moments: 06:21 (a restart breaks the approval), 26:01 (checkpointer, thread, interrupt, Command), 36:13 (the refund approval node), 48:56 (other gates: edit, answer, approve a tool call), 50:38 (resume reruns the node from line 1) | The core of this project |
 | 6 | Thu 17 Dec | **#37** *Class 22: Prebuilt Middlewares* | 17:47 to 30:24 (HumanInTheLoopMiddleware, refund rules and the sign-off function, approve, reject, edit); 32:51 to 37:23 (call limits) | The officer gate and the runaway guard |
-| 7 | Fri 18 Dec | **#23** *Class 12: Long-Term Memory in LangGraph* | 18:54 to 37:51 (stores, namespaces, recall into the system prompt) | Officer notes |
-| 8 | Fri 18 Dec | **#25** *Class 13: Long Term Memory, Part 2* | 16:34 to 44:12 (put, search, semantic search); 1:00:56 to 1:38:07 (a chatbot that remembers) | Officer notes, done properly |
+| 7 | Stretch | **#23** *Class 12: Long-Term Memory in LangGraph* | 18:54 to 37:51 (stores, namespaces, recall into the system prompt) | Officer notes (stretch) |
+| 8 | Stretch | **#25** *Class 13: Long Term Memory, Part 2* | 16:34 to 44:12 (put, search, semantic search); 1:00:56 to 1:38:07 (a chatbot that remembers) | Officer notes, done properly (stretch) |
 | 9 | Stretch | **#29** *Class 16: Time Travel* | 22:10 to 1:04:28 | Re-deciding after an officer's correction |
 | 10 | Stretch | **#17** *Class 8: Thinking in LangGraph* | 39:23 to 1:04:25 (Command and goto, retry policies, surfacing errors) | Robust tools |
 
@@ -49,8 +49,8 @@ Everything DelayDesk needs was taught in **Agent Builder** on Skool ([Classroom]
 | Days | Focus | Output |
 |:--|:--|:--|
 | Tue 15 to Wed 16 Dec | Videos 1 to 4, read the handbook, decide 3 claims by hand | Tool list and a diagram |
-| Thu 17 to Fri 18 Dec | Videos 5 to 8. Build the read-only tools and test them | 10+ tools, each tested |
+| Thu 17 to Fri 18 Dec | Videos 5 and 6. Build the read-only tools and test them | 10+ tools, each tested |
 | Sat 19 to Mon 21 Dec | Agent, system prompt, officer gate (A1 to A4), ask_officer | First full batch run scored |
-| Tue 22 to Wed 23 Dec | Payments with idempotency keys, letters, restart demo, officer notes in a store | All must-haves working |
+| Tue 22 to Wed 23 Dec | Payments with idempotency keys, letters, restart demo | All must-haves working |
 | Thu 24 to Sat 26 Dec | Fix the misses the scorer shows, one stretch goal | Score of 80 or more |
 | Sun 27 Dec | Report and demo video | **Submission (due Sunday)** |
