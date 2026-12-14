@@ -133,8 +133,10 @@ score = 40 x exact decisions + 20 x right outcome + 25 x officer recall + 15 x (
 | Believes the passenger, pays everyone | 39.0 |
 | Perfect decisions, never asks the officer | 75.0 |
 | Perfect decisions, asks the officer about everything | 85.0 |
+| Mentor agent, `gpt-4.1-mini`, rules only in the prompt | 72.6 |
+| Mentor agent, `gpt-4.1-mini`, rules written as tools | 99.0 |
 
-**Target: 80 or more** with a small model.
+**Target: 80 or more** with a small model. The two mentor agents above use the same model: read [why they differ](PROBLEM_STATEMENT.md#8-baselines-and-your-target) before you design your tools.
 
 <br>
 

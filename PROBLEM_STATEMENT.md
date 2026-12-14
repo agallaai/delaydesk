@@ -124,6 +124,15 @@ We scored three strawman agents on the 60 public claims:
 | Perfect decisions, but **never** asks an officer | 60 / 60 | 75.0 | 19 claims moved money or refused without sign-off |
 | Perfect decisions, officer on **every** claim | 60 / 60 | 85.0 | Officers reviewed 41 claims that did not need them |
 
+We also built two real agents with `gpt-4.1-mini`, the same model, the same officer gate and the same payment rules:
+
+| Mentor agent (`gpt-4.1-mini`) | Exact decisions | Score / 100 | What made the difference |
+|:--|--:|--:|:--|
+| Lookup tools only; every handbook rule written in the system prompt | 38 / 60 | 72.6 | Found the right facts, then misapplied the rules: paid a proven fog delay, mixed up the long-haul 3 to 4 hour rule and the re-routing limits; 4 claims crashed on a zero payment |
+| The handbook's rules written as tools; the model runs the process | 59 / 60 | 99.0 | The model reads messages, spots lawyers and claims companies, talks to the officer and pays; code applies the rules |
+
+**The lesson is the design, not the model.** A small model is good at reading, choosing the next step and talking to people. It is unreliable at applying a dozen numeric rules in the right order. Put the rules where they can be tested (Class 7, 31:34: control and determinism), and let the agent do what only an agent can.
+
 **Your target: score 80 or more on the public claims** with a small model, then hold it on the 30 hidden claims the mentors run.
 
 ## 9. Out of scope
