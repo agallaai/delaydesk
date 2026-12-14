@@ -57,11 +57,11 @@ flowchart LR
     C["Claim"] --> A["Agent<br/>LLM + tools"]
     A <--> T["Reservations · Ops · Finance<br/>ATFM · METAR · Handbook"]
     A --> G{"Officer needed?<br/>A1 to A4"}
-    G -->|no| P["Pay (idempotent) + letter"]
-    G -->|yes| I["interrupt()<br/>saved in SQLite"]
-    I -.->|hours later| O["Officer:<br/>approve · edit · reject"]
-    O -->|Command(resume)| P
-    O -->|note| M[("Officer notes")]
+    G -->|"no"| P["Pay (idempotent) + letter"]
+    G -->|"yes"| I["interrupt()<br/>saved in SQLite"]
+    I -.->|"hours later"| O["Officer:<br/>approve · edit · reject"]
+    O -->|"Command(resume)"| P
+    O -->|"note"| M[("Officer notes")]
     M --> A
 ```
 

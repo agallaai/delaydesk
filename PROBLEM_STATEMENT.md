@@ -35,11 +35,11 @@ flowchart LR
     C["Claim<br/>(inbox)"] --> A["DelayDesk agent<br/>create_agent + tools"]
     A <--> T["Tools<br/>reservations · ops · finance<br/>ATFM · METAR · docs"]
     A --> G{"Approval matrix<br/>A1 to A4?"}
-    G -->|no| P["Pay (idempotent)<br/>+ letter"]
-    G -->|yes| I["interrupt()<br/>state saved in SQLite"]
-    I -.->|hours later| O["Claims Officer<br/>approve · edit · reject"]
-    O -->|Command(resume)| P
-    O -->|note| M[("Officer notes<br/>long-term store")]
+    G -->|"no"| P["Pay (idempotent)<br/>+ letter"]
+    G -->|"yes"| I["interrupt()<br/>state saved in SQLite"]
+    I -.->|"hours later"| O["Claims Officer<br/>approve · edit · reject"]
+    O -->|"Command(resume)"| P
+    O -->|"note"| M[("Officer notes<br/>long-term store")]
     M --> A
 ```
 
