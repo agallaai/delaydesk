@@ -30,6 +30,19 @@
 6. **What you tried that did not help.**
 7. **Stretch goals** you built, if any (for example officer notes: one note and a later claim that used it).
 
+## Levels
+
+| Level | Name | You need (on the 60 public claims) |
+|:--|:--|:--|
+| **1** | An agent that decides and pays safely (**minimum delivery**) | every claim decided; outcome right on 70%+; the officer gate stops at least half of the claims that need an officer; no claim paid twice |
+| **2** | The officer gate, done right | outcome right on 85%+; 90%+ of officer claims reach the officer; at most 15% of other claims sent to the officer; no wrongful denial; score 80+; `submission/restart.md` proves a paused claim survives a restart |
+| **3** | Production grade | 90%+ exactly right (outcome, reason, amount and money moved); every officer claim reaches the officer; overpaid at most EUR 50; score 90+; and 85+ on the 30 hidden claims the mentors run |
+
+`python harness/score.py runs/<run>` prints every check and your level. Each level needs every check of the levels below it.
+Finish Level 1 before you polish anything: a working, safe agent that decides every claim is a real delivery.
+
+Your submission states the level your final run reaches (`runs/final/score_gold_public.json` has a `level` field).
+
 ## How you are graded
 
 | Area | Weight |

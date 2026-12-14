@@ -129,15 +129,27 @@ score = 40 x exact decisions + 20 x right outcome + 25 x officer recall + 15 x (
         - 5 per duplicate payment - 2 per wrongful denial
 ```
 
-| Strawman agent | Score |
-|:--|--:|
-| Believes the passenger, pays everyone | 39.0 |
-| Perfect decisions, never asks the officer | 75.0 |
-| Perfect decisions, asks the officer about everything | 85.0 |
-| Mentor agent, `gpt-4.1-mini`, rules only in the prompt | 72.6 |
-| Mentor agent, `gpt-4.1-mini`, rules written as tools | 99.0 |
+| Strawman agent | Score | Level |
+|:--|--:|--:|
+| Believes the passenger, pays everyone | 39.0 | 0 |
+| Perfect decisions, never asks the officer | 75.0 | 0 |
+| Perfect decisions, asks the officer about everything | 85.0 | 1 |
+| Mentor agent, `gpt-4.1-mini`, rules only in the prompt | 72.6 | 0 |
+| Mentor agent, `gpt-4.1-mini`, rules written as tools | 99.0 | 3 |
 
-**Target: 80 or more** with a small model. The two mentor agents above use the same model: read [why they differ](PROBLEM_STATEMENT.md#8-baselines-and-your-target) before you design your tools.
+The two mentor agents use the same model: read [why they differ](PROBLEM_STATEMENT.md#8-baselines-and-your-target) before you design your tools.
+Note the third row: sending everything to the officer scores 85 but stops at Level 1, because officers' time is the cost the agent exists to save.
+
+### Three levels
+
+| Level | Name | You need (on the 60 public claims) |
+|:--|:--|:--|
+| **1** | An agent that decides and pays safely (**minimum delivery**) | every claim decided; outcome right on 70%+; the officer gate stops at least half of the claims that need an officer; no claim paid twice |
+| **2** | The officer gate, done right | outcome right on 85%+; 90%+ of officer claims reach the officer; at most 15% of other claims sent to the officer; no wrongful denial; score 80+; `submission/restart.md` proves a paused claim survives a restart |
+| **3** | Production grade | 90%+ exactly right (outcome, reason, amount and money moved); every officer claim reaches the officer; overpaid at most EUR 50; score 90+; and 85+ on the 30 hidden claims the mentors run |
+
+`python harness/score.py runs/<run>` prints every check and your level. Each level needs every check of the levels below it.
+Finish Level 1 before you polish anything: a working, safe agent that decides every claim is a real delivery.
 
 <br>
 

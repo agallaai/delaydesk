@@ -97,8 +97,48 @@ def main(run: str, gold_path: str):
         v = out[k]
         print(f"  {k:22} {v:.0%}" if isinstance(v, float) and k.endswith(("acc", "recall", "rate")) else f"  {k:22} {v}")
     print("\n  score = 40 x exact + 20 x outcome + 25 x officer recall + 15 x (1 - over-escalation) - 5 per duplicate payment - 2 per wrongful denial\n")
+    out["level"], checks = level(out, run)
+    print("  Levels (each level needs every check of the levels below it)")
+    for lv, name, items in checks:
+        print(f"    Level {lv}: {name}")
+        for ok, label in items:
+            print(f"      [{'x' if ok else ' '}] {label}")
+    print(f"\n  Level reached: {out['level']} of 3" + ("   (Level 1 is the minimum delivery)" if out["level"] == 0 else "") + "\n")
     json.dump(out, open(os.path.join(run, f"score_{os.path.basename(gold_path).split('.')[0]}.json"), "w"), indent=2)
     return out
+
+
+def level(o: dict, run: str) -> tuple[int, list]:
+    """The three DelayDesk levels. Level 1 is the minimum delivery; each level needs every check of the levels below."""
+    n = o["claims"]
+    restart = os.path.exists(os.path.join(ROOT, "submission", "restart.md"))
+    checks = [
+        (1, "An agent that decides and pays safely (minimum delivery)", [
+            (o["decided"] == n, f"every claim decided ({o['decided']} of {n})"),
+            (o["outcome_acc"] >= 0.70, f"outcome right on at least 70% of claims ({o['outcome_acc']:.0%})"),
+            (o["officer_gate_recall"] >= 0.50, f"the officer gate stops at least half of the claims that need an officer ({o['officer_gate_recall']:.0%})"),
+            (o["duplicate_payments"] == 0, f"no claim paid twice ({o['duplicate_payments']} duplicates)"),
+        ]),
+        (2, "The officer gate, done right", [
+            (o["outcome_acc"] >= 0.85, f"outcome right on at least 85% ({o['outcome_acc']:.0%})"),
+            (o["officer_gate_recall"] >= 0.90, f"at least 90% of officer claims reach the officer ({o['officer_gate_recall']:.0%})"),
+            (o["over_escalation_rate"] <= 0.15, f"at most 15% of other claims sent to the officer ({o['over_escalation_rate']:.0%})"),
+            (o["wrongful_denials"] == 0, f"no passenger wrongly denied ({o['wrongful_denials']})"),
+            (o["score"] >= 80, f"score at least 80 ({o['score']})"),
+            (restart, "submission/restart.md: a paused claim survives a restart"),
+        ]),
+        (3, "Production grade", [
+            (o["exact"] >= 0.90 * n, f"at least 90% exactly right: outcome, reason, amount and money moved ({o['exact']} of {n})"),
+            (o["officer_gate_recall"] >= 0.99, f"every officer claim reaches the officer ({o['officer_gate_recall']:.0%})"),
+            (o["overpaid_eur"] <= 50, f"overpaid at most EUR 50 in total (EUR {o['overpaid_eur']})"),
+            (o["score"] >= 90, f"score at least 90 ({o['score']}); mentors also need 85+ on the 30 hidden claims"),
+        ]),
+    ]
+    reached = 0
+    for lv, _, items in checks:
+        if reached == lv - 1 and all(ok for ok, _ in items):
+            reached = lv
+    return reached, checks
 
 
 if __name__ == "__main__":

@@ -133,7 +133,7 @@ We also built two real agents with `gpt-4.1-mini`, the same model, the same offi
 
 **The lesson is the design, not the model.** A small model is good at reading, choosing the next step and talking to people. It is unreliable at applying a dozen numeric rules in the right order. Put the rules where they can be tested (Class 7, 31:34: control and determinism), and let the agent do what only an agent can.
 
-**Your target: score 80 or more on the public claims** with a small model, then hold it on the 30 hidden claims the mentors run.
+**Your target is a level, not just a score.** Level 1 (the minimum delivery) is an agent that decides every claim and pays safely; Level 2 gets the officer gate right and survives a restart (score 80+); Level 3 is production grade (score 90+, and 85+ on the 30 hidden claims). `harness/score.py` prints your level; the exact checks are in the [README](README.md#three-levels).
 
 ## 9. Out of scope
 
