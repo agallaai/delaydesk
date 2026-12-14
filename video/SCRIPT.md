@@ -6,11 +6,11 @@
 
 </div>
 
-Voice: OpenAI gpt-4o-mini-tts, voice cedar, speed 1.08. Images: generated for these videos. Captions are burned in and match this script word for word.
+Voice: OpenAI gpt-4o-mini-tts, voice cedar, speed 1.08. Images: generated for these videos. Captions are burned in and match these scripts word for word.
 
-## Video 1: Walkthrough
+## Video 1: Project walkthrough
 
-About 3 minutes (3:12). File: `P2-DELAYDESK_walkthrough_web.mp4`.
+About 3 minutes (3:14). File: `P2-DELAYDESK_walkthrough_web.mp4`.
 
 ### Scene 1: Fog in Vienna
 
@@ -34,7 +34,7 @@ About 3 minutes (3:12). File: `P2-DELAYDESK_walkthrough_web.mp4`.
 
 ### Scene 6: The DelayDesk loop
 
-> Here is the loop. Tools gather the facts, and every number comes from code. The agent decides by the Claims Handbook. Then the officer gate checks rules A1 to A4. If an officer is needed, the run pauses with interrupt, and is saved in SQLite. Hours later, the officer approves, edits or rejects. Command resume picks it up. The agent pays once, with an idempotency key. And the officer's notes are remembered for later claims.
+> Here is the loop. Tools gather the facts, and every number comes from code. The agent decides by the Claims Handbook. Then the officer gate checks rules A1 to A4. If an officer is needed, the run pauses with interrupt, and is saved in SQLite. Hours later, the officer approves, edits or rejects. Command resume picks it up. The agent pays once, with an idempotency key. Remembering the officer's notes for later claims is a stretch goal.
 
 ### Scene 7: The traps
 
@@ -60,7 +60,59 @@ About 3 minutes (3:12). File: `P2-DELAYDESK_walkthrough_web.mp4`.
 
 > The sprint runs from Tuesday, 15 December, to Sunday, 27 December. That Sunday is the deadline. Build the agent that knows when to ask. Welcome to DelayDesk. Let's build.
 
-## Video 2: Human in the loop, the DelayDesk way
+## Video 2: Engineering walkthrough
+
+About 4 minutes (4:02). File: `P2-DELAYDESK_engineering_web.mp4`. Every name, value and code line on screen comes from the repo (`starter/`, `corvia/`, `harness/`, `data/`); the rule tool `assess_cause` is marked on screen as an example of a tool you write.
+
+### Scene 1: Open the engine
+
+> You know the story. Now let's open the engine! This is the engineering walkthrough: one real claim from the inbox to the ledger, then a second that needs the officer.
+
+### Scene 2: The system map
+
+> First, the system map. The agent is one create_agent call: a model, your tools, two middlewares and a SQLite checkpointer. Its tools read Corvia's systems, from reservations and flight operations to the weather feeds and the Claims Handbook. An officer signs off when the rules say so. Money moves only through the ledger, and a scorer checks every decision.
+
+### Scene 3: Claim CLM-26-10583, tool by tool
+
+> Claim CLM-26-10583. Sophie Schmid, CVR 131, Vienna to Amsterdam, on the first of December. get_claim loads the form. find_booking finds PNR DMX73V, and Sophie is on it. get_flight, the worked tool in the starter, returns the delays in minutes. 290 at the door. Touchdown says 282, but EU261 uses the door. The delay code is 71, for Vienna fog.
+
+### Scene 4: Evidence and the rule tool
+
+> A code alone proves nothing. check_atfm finds regulation LOWW01A, reason W, at Vienna. get_metar shows FG all morning. Then a rule tool, written in code, applies the handbook: weather, proven, extraordinary. Compensation is zero. Care is owed, but no expenses were claimed. So the agent proposes: deny, extraordinary weather.
+
+### Scene 5: Why the rules live in code tools
+
+> Why rules in code? We built two mentor agents on the same small model. Rules in the prompt scored 72.6. Rules as tools scored 99. The model reads and talks. Code applies the rules, and code can be tested.
+
+### Scene 6: The officer gate
+
+> But this refusal needs an officer. HumanInTheLoopMiddleware interrupts submit_decision when needs_officer says so. A1: a payout of 600 euros or more. A2: refused or reduced for extraordinary circumstances. A3: an intermediary filed it. A4: a lawyer, a court, a regulator or the media. The starter checks A1. You write the rest. Our fog claim is A2.
+
+### Scene 7: Pause, kill, resume
+
+> So the run pauses before submit_decision runs, and the state is saved in SQLite, under the thread ID CLM-26-10583. Now kill the process. Nothing is lost. Hours later, the officer console starts in a new process and lists the pending threads. The officer approves, or edits. Command resume sends that answer in. The paused node runs again from its first line, and the decision is recorded.
+
+### Scene 8: Claim CLM-26-10679: pay once
+
+> Second claim: CLM-26-10679. Meera Khan, Delhi to Vienna, written in Hindi. 305 minutes late at the door, from a hydraulic leak: technical, not extraordinary. The route is 5,546 kilometres, so 600 euros. That is A1, and the officer approves. issue_payment pays with an idempotency key: claim, passenger and kind. Call it again, and you get the same payment back, marked as a duplicate. One row in the ledger. Then send_letter writes the letter.
+
+### Scene 9: Run and score
+
+> Now run it all. run_batch decides every claim, and the officer bot answers every pause. The scorer reads your decisions, ledger and officer log. 40 points for exact decisions. 20 for the right outcome. 25 for officer recall. 15 for not over-escalating. Minus 5 per duplicate payment, and minus 2 per wrongful denial.
+
+### Scene 10: Six epics
+
+> The build, in six epics. Plan and architecture. Facts tools, every calculation in code. The decision agent, with a runaway guard. Officer in the loop, with the restart proof. Safe actions: payments and letters, never twice. Then your report, score and demo.
+
+### Scene 11: Must-haves
+
+> The must-haves, in ten seconds. Ten tools. The officer gate. ask_officer. A durable pause. Idempotent payments. A runaway guard. All 60 claims, scored.
+
+### Scene 12: Close
+
+> Officer notes in long-term memory are a stretch goal. Get the must-haves solid first, and aim for 80 or more. It is due Sunday, 27 December. Now go build DelayDesk.
+
+## Video 3: Human in the loop, the DelayDesk way
 
 About 1 minute (1:15). File: `P2-DELAYDESK_hitl_web.mp4`.
 
