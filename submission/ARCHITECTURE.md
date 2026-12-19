@@ -1,7 +1,7 @@
 # DelayDesk — Plan and Architecture
 **Project:** P2-DELAYDESK |
 
-**Design status:** Proposed implementation based on the upstream project at commit . This milestone defines the architecture; it does not claim that the agent has been implemented or scored.
+**Design status:** Proposed architecture; it does not claim that the agent has been implemented or scored.
 
 ## 1. Problem and design objective
 
