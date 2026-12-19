@@ -1,13 +1,13 @@
 # DelayDesk — Plan and Architecture
-**Project:** P2-DELAYDESK | **Milestone 1:** 18 December 2026, 23:59 IST
+**Project:** P2-DELAYDESK |
 
-**Design status:** Proposed implementation based on the upstream project at commit `71c8556`. This milestone defines the architecture; it does not claim that the agent has been implemented or scored.
+**Design status:** Proposed implementation based on the upstream project at commit . This milestone defines the architecture; it does not claim that the agent has been implemented or scored.
 
 ## 1. Problem and design objective
 
 Corvia Airways needs an agent to process simulated EU261 flight-disruption claims. Facts are distributed across the claimant's form, reservations, operations, finance, external weather/air-traffic-control feeds and the airline handbook. Its decisions must distinguish compensation from care and remain auditable. The agent must know when a Claims Officer is required, wait durably, use the officer's actual decision and never pay the same entitlement twice.
 
-**Approach:** a single LangChain `create_agent` / LangGraph workflow. Use one small model (proposed default: `openai:gpt-4.1-mini`, temperature 0) to interpret multilingual messages, coordinate tools and communicate with officers. Use deterministic Python for eligibility, amounts, evidence rules and authorization. Do not give the model a payment capability that can bypass the gate. Start with Level 1, then improve selective escalation toward Level 2.
+**Approach:** a single LangChain `create_agent` / LangGraph workflow. Use one small model (proposed default: `openai:gpt-4.1-mini`, temperature 0) to interpret multilingual messages, coordinate tools and communicate with officers. Use deterministic Python for eligibility, amounts, evidence rules and authorization. Do not give the model a payment capability that can bypass the gate. .
 
 ## 2. Architecture diagram
 
