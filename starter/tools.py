@@ -13,16 +13,53 @@ import os
 import sqlite3
 import csv
 import re
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from langchain.tools import tool
 from contextlib import closing
+from decimal import Decimal, InvalidOperation
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA = os.path.join(ROOT, "data")
 INBOX = os.environ.get("DELAYDESK_INBOX", os.path.join(DATA, "claims", "inbox"))
 ATTACH = os.environ.get("DELAYDESK_ATTACHMENTS", os.path.join(DATA, "claims", "attachments"))
 
+def _haversine_km(
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float
+) -> float:
+    """Calculate great-circle distance using the Haversine formula."""
+
+    EARTH_RADIUS_KM = 6371
+
+    # Convert latitude from degrees to radians
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
+
+    # Calculate differences in coordinates
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+
+    # Apply the Haversine formula
+    a = (
+        math.sin(dp / 2) ** 2
+        + math.cos(p1)
+        * math.cos(p2)
+        * math.sin(dl / 2) ** 2
+    )
+
+    # Protect against floating-point precision errors
+    a = min(1.0, max(0.0, a))
+
+    distance = (
+        2 * EARTH_RADIUS_KM
+        * math.asin(math.sqrt(a))
+    )
+
+    return distance
 
 def _db(name: str) -> sqlite3.Connection:
     path = {"ops": "ops/corvia_ops.sqlite", "res": "reservations/corvia_reservations.sqlite", "fin": "finance/corvia_finance.sqlite"}[name]
@@ -1530,6 +1567,311 @@ def check_payment_history(
         "source": "finance.compensation_payments"
     }
 
+@tool
+def great_circle_km(origin: str, destination: str) -> dict:
+    """Calculate the great-circle distance between two airports.
+
+    Supply three-letter IATA airport codes, such as LHR and VIE.
+
+    For a connecting journey on a single booking, use the original
+    departure airport and the final destination of that journey.
+
+    Uses airport coordinates from the operations database and
+    the Haversine formula with an Earth radius of 6371 km.
+
+    Returns distance in kilometres without determining compensation
+    eligibility or payment amounts.
+    """
+
+    # Step 1: Normalize airport codes
+    origin = origin.strip().upper()
+    destination = destination.strip().upper()
+
+    result = {
+        "found": False,
+        "origin": origin,
+        "destination": destination,
+        "source": "ops.airports"
+    }
+
+    # Step 2: Validate IATA airport codes
+    for code in (origin, destination):
+
+        if not re.fullmatch(r"[A-Z]{3}", code):
+            return {
+                **result,
+                "error": "INVALID_IATA",
+                "airport": code
+            }
+
+    # Step 3: Retrieve airport coordinates
+    try:
+
+        with closing(_db("ops")) as con:
+
+            query = """
+                SELECT
+                    iata,
+                    latitude,
+                    longitude
+                FROM airports
+                WHERE iata IN (?, ?)
+            """
+
+            rows = con.execute(
+                query,
+                (origin, destination)
+            ).fetchall()
+
+            airports = {
+                row["iata"]: row
+                for row in rows
+            }
+
+    except sqlite3.Error:
+
+        return {
+            **result,
+            "error": "DATABASE_ERROR"
+        }
+
+    # Step 4: Validate airport records
+    points = []
+
+    for code in (origin, destination):
+
+        if code not in airports:
+            return {
+                **result,
+                "error": "AIRPORT_NOT_FOUND",
+                "airport": code
+            }
+
+        row = airports[code]
+
+        # Step 5: Validate geographic coordinates
+        try:
+
+            lat = float(row["latitude"])
+            lon = float(row["longitude"])
+
+        except (TypeError, ValueError, OverflowError):
+
+            return {
+                **result,
+                "error": "INVALID_COORDINATES",
+                "airport": code
+            }
+
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return {
+                **result,
+                "error": "INVALID_COORDINATES",
+                "airport": code
+            }
+
+        points.append((lat, lon))
+
+    # Step 6: Calculate great-circle distance
+    distance = _haversine_km(
+        *points[0],
+        *points[1]
+    )
+
+    # Step 7: Return calculated evidence
+    return {
+        **result,
+        "found": True,
+        "distance_km": distance
+    }
+
+@tool
+def fx_rate(currency: str, month: str) -> dict:
+    """Retrieve the historical Treasury exchange rate for a currency.
+
+    Supply a three-letter currency code, such as INR, GBP or USD,
+    and the month of the flight in YYYY-MM format.
+
+    The returned units_per_eur represents the number of foreign
+    currency units equivalent to one euro.
+
+    To convert a foreign currency amount into EUR, divide the
+    amount by units_per_eur using Decimal arithmetic.
+
+    EUR has an identity exchange rate of 1.
+
+    Never estimate or substitute a missing exchange rate.
+    """
+
+    # Step 1: Normalize inputs
+    currency = currency.strip().upper()
+    month = month.strip()
+
+    result = {
+        "found": False,
+        "currency": currency,
+        "month": month
+    }
+
+    # Step 2: Validate currency format
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        return {
+            **result,
+            "error": "INVALID_CURRENCY"
+        }
+
+    # Step 3: Validate month format and range
+    if not re.fullmatch(
+        r"(?!0000)[0-9]{4}-(0[1-9]|1[0-2])",
+        month
+    ):
+        return {
+            **result,
+            "error": "INVALID_MONTH"
+        }
+
+    # Step 4: Handle EUR directly
+    if currency == "EUR":
+        return {
+            **result,
+            "found": True,
+            "units_per_eur": "1",
+            "source": "identity"
+        }
+
+    result["source"] = "finance.fx_rates"
+
+    # Step 5: Retrieve historical exchange rate
+    try:
+
+        with closing(_db("fin")) as con:
+
+            query = """
+                SELECT units_per_eur
+                FROM fx_rates
+                WHERE currency = ?
+                  AND month = ?
+            """
+
+            row = con.execute(
+                query,
+                (currency, month)
+            ).fetchone()
+
+    except sqlite3.Error:
+
+        return {
+            **result,
+            "error": "DATABASE_ERROR"
+        }
+
+    # Step 6: Handle missing exchange rate
+    if row is None:
+        return {
+            **result,
+            "error": "FX_RATE_NOT_FOUND"
+        }
+
+    # Step 7: Convert exchange rate to Decimal
+    try:
+
+        rate = Decimal(str(row["units_per_eur"]))
+
+    except InvalidOperation:
+
+        return {
+            **result,
+            "error": "INVALID_FX_RATE"
+        }
+
+    # Step 8: Validate exchange rate
+    if not rate.is_finite() or rate <= 0:
+        return {
+            **result,
+            "error": "INVALID_FX_RATE"
+        }
+
+    # Step 9: Return exchange rate
+    return {
+        **result,
+        "found": True,
+        "units_per_eur": str(rate)
+    }
+
+def validate_iban(iban: str | None) -> dict:
+    """Validate an IBAN using basic format checks and MOD-97.
+
+    Performs deterministic validation of SEPA bank details.
+
+    Accepts lowercase letters and spaces.
+
+    Does not expose the original IBAN in the returned result.
+
+    This function does not verify account ownership, account
+    existence or country-specific domestic banking rules.
+    """
+
+    # Step 1: Check for missing IBAN
+    if iban is None or (
+        isinstance(iban, str) and not iban.strip()
+    ):
+        return {
+            "valid": False,
+            "error": "MISSING_IBAN"
+        }
+
+    # Step 2: Validate input type and character set
+    if not isinstance(iban, str) or not iban.isascii():
+        return {
+            "valid": False,
+            "error": "INVALID_FORMAT"
+        }
+
+    # Step 3: Normalize IBAN
+    code = iban.replace(" ", "").upper()
+
+    # Step 4: Validate general IBAN length
+    if not 15 <= len(code) <= 34:
+        return {
+            "valid": False,
+            "error": "INVALID_LENGTH"
+        }
+
+    # Step 5: Validate IBAN structure
+    if not re.fullmatch(
+        r"[A-Z]{2}[0-9]{2}[A-Z0-9]+",
+        code
+    ):
+        return {
+            "valid": False,
+            "error": "INVALID_FORMAT"
+        }
+
+    # Step 6: Move first four characters to the end
+    rearranged = code[4:] + code[:4]
+
+    # Step 7: Convert letters into numeric values
+    digits = "".join(
+        str(ord(character) - 55)
+        if character.isalpha()
+        else character
+        for character in rearranged
+    )
+
+    # Step 8: Validate check digits and MOD-97 checksum
+    if (
+        not 2 <= int(code[2:4]) <= 98
+        or int(digits) % 97 != 1
+    ):
+        return {
+            "valid": False,
+            "error": "INVALID_CHECKSUM"
+        }
+
+    # Step 9: Return successful validation
+    return {
+        "valid": True
+    }
 # ------------------------------------------------------------------ yours to build
 # Suggested set. Rename, merge or split them as you see fit, but keep the money-moving tools separate.
 #
@@ -1550,4 +1892,4 @@ def check_payment_history(
 #  send_letter(...)                            corvia.services.send_letter
 
 
-TOOLS = [get_claim, find_booking, get_flight, read_attachment, get_delay_causes, get_boarding, check_atfm, get_metar, search_occ_log, search_policy, check_payment_history]
+TOOLS = [get_claim, find_booking, get_flight, read_attachment, get_delay_causes, get_boarding, check_atfm, get_metar, search_occ_log, search_policy, check_payment_history, great_circle_km, fx_rate]
