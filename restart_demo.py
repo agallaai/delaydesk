@@ -32,10 +32,7 @@ def worker(phase, run, cid):
     from starter.officer_flow import build_review_graph
     from starter.payment import issue_payment, cents
     from starter.letters import deliver_letter
-    if (ROOT / "batch.py").is_file():
-        from batch import load_case, read_rows, write_rows
-    else:
-        from lesson18c_batch import load_case, read_rows, write_rows
+    from batch import load_case, read_rows, write_rows
 
     directory = Path(services.run_dir())
     db = directory / "payment_reviews.sqlite"
