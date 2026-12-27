@@ -1,0 +1,1 @@
+{"claim_id": "CLM-26-10571", "outcome": "NEED_INFO", "reason": "MISSING_POA", "passengers_compensated": 0, "compensation_eur": 0.0, "care_eur": 0.0, "officer_reviewed": true, "officer_action": "approve", "evidence": ["Verified reservation and passenger match", "CVR 121 2026-11-14", "No signed agency power of attorney supplied", "TIME_LIMIT", "POA"], "letter": null}

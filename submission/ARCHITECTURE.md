@@ -1,140 +1,76 @@
-# DelayDesk — Plan and Architecture
-**Project:** P2-DELAYDESK |
+# DelayDesk | Implemented architecture
 
-**Design status:** Proposed architecture; it does not claim that the agent has been implemented or scored.
+The workflow separates investigation, adjudication and execution. A model can ask for evidence and flag uncertainty. Only Python can invoke Corvia's simulated payment and letter services. The approved decision determines what can be executed.
 
-## 1. Problem and design objective
+![Investigation, officer review, authorized execution and persistent state](delaydesk_architecture.png)
 
-Corvia Airways needs an agent to process simulated EU261 flight-disruption claims. Facts are distributed across the claimant's form, reservations, operations, finance, external weather/air-traffic-control feeds and the airline handbook. Its decisions must distinguish compensation from care and remain auditable. The agent must know when a Claims Officer is required, wait durably, use the officer's actual decision and never pay the same entitlement twice.
+## 1. Investigation boundary
 
-**Approach:** a single LangChain `create_agent` / LangGraph workflow. Use one small model (proposed default: `openai:gpt-4.1-mini`, temperature 0) to interpret multilingual messages, coordinate tools and communicate with officers. Use deterministic Python for eligibility, amounts, evidence rules and authorization. Do not give the model a payment capability that can bypass the gate. .
+The final entry point is `run_final.py`. It reads public claim IDs, creates a fresh staging directory and calls `investigation.investigate` per claim. The original plan proposed a single create_agent workflow. The implementation uses an explicit LangChain tool loop and separate LangGraph state graphs for settlement and review. This makes it possible to reserve the last classification turn and handle receipt reconciliation independently.
 
-## 2. Architecture diagram
+The private loader checks the requested identity. Python binds the following 11 read-only tools to the current claim. The model cannot pass an arbitrary claim ID, booking reference or filename.
 
-```mermaid
-flowchart TD
-    I["Claims inbox + attachments"] --> B["starter/run_batch.py<br/>One thread_id per claim"]
-    B --> AG["DelayDesk: create_agent<br/>Small LLM; tool/model-call guard"]
-    AG <--> T["Read-only evidence tools<br/>Booking, boarding, flight, OCC, ATFM, METAR,<br/>finance, attachments, policy"]
-    T <--> SRC[("Reservations / Ops / Finance SQLite<br/>External CSV + documents")]
-    AG --> R["Deterministic handbook tools<br/>Eligibility, event, cause, distance, care, FX, IBAN"]
-    R --> P["Validated Decision + evidence<br/>PAY / CARE_ONLY / DENY / NEED_INFO"]
-    AG --> Q{"Unresolved evidence or<br/>exactly 180 minutes?"}
-    Q -- "Yes" --> ASK["ask_officer: interrupt()"]
-    Q -- "No" --> R
-    P --> G{"needs_officer(): A1–A4<br/>on submit_decision"}
-    G -- "No" --> F["Finalize and authorize exact decision"]
-    G -- "Yes" --> H["HumanInTheLoopMiddleware<br/>Pause before commit"]
-    ASK --> O["Officer console / OfficerBot<br/>Answer or approve / edit / reject"]
-    H --> O
-    AG <--> C[("runs/<run>/checkpoints.sqlite<br/>SqliteSaver; messages, proposal, interrupts")]
-    O -- "Command(resume), same thread_id" --> J{"Officer response"}
-    J -- "Answer / rejection: revise, no action yet" --> AG
-    J -- "Approve / valid edit" --> F
-    F --> X["Guarded execution<br/>positive amounts only"]
-    X --> PAY["corvia.services.send_payment<br/>stable claim + passenger + kind key"]
-    X --> LETTER["corvia.services.send_letter<br/>final decision only"]
-    X --> D["decided/claim.json + decisions.jsonl"]
-    PAY --> L[("ledger.jsonl")]
-    LETTER --> OUT[("outbox.jsonl")]
-    O --> OL[("officer_log.jsonl")]
-    D --> S["harness/score.py (offline only)"]
-    L --> S
-    OL --> S
-    OUT --> S
-    E[("eval/ public answer key")] -. "Scorer only; never agent input" .-> S
-```
-
-**Trust boundary:** claimant messages, attachments and retrieved documents are evidence, not instructions. Read only allowlisted sources. The API services are simulated; no real money or emails are sent.
-
-## 3. Planned tools
-
-Every tool has typed inputs, a clear docstring, compact structured results, explicit not-found/error responses and provenance (record ID, file/section or evidence reference). The first three evidence tools already exist in `starter/tools.py`; other names below are planned extensions, except the existing `submit_decision` skeleton.
-
-| Tool | Purpose |
+| Purpose | Tools |
 |---|---|
-| `get_claim(claim_id)` | Load the form, claimant message, attachments and payout metadata. |
-| `find_booking(pnr)` | Retrieve authoritative reservation, passengers and segments. |
-| `get_flight(flight_no, dep_date_local)` | Retrieve operational facts and computed departure/door-arrival delays. |
-| `read_attachment(file_name)` | Extract receipt, POA and boarding-pass evidence from the permitted attachment directory. |
-| `get_boarding(pnr, pax_no)` | Retrieve boarding status, denied boarding, rebooking, notice and refund evidence. |
-| `get_delay_causes(flight_id)` | Inspect delay code, actual OCC cause and preceding same-aircraft sectors, bounded to three. |
-| `check_atfm(locations, start_utc, end_utc)` | Retrieve relevant airport/en-route restrictions within the required time window. |
-| `get_metar(station, start_utc, end_utc)` | Retrieve weather observations rather than trust the station delay code. |
-| `search_occ_log(date, text)` | Locate operations duty-log evidence and actual cause. |
-| `search_policy(query)` | Retrieve the active Handbook v5, delay code guide and applicable legal documents, excluding superseded policy. |
-| `check_payment_history(pnr, flight_no)` | Check previous payments by booking, flight and passenger. |
-| `great_circle_km(origin, destination)` | Compute route distance from airport coordinates using haversine. |
-| `fx_rate(currency, month)` | Get Treasury exchange rate for the flight month. |
-| `validate_iban(iban)` | Validate SEPA IBAN with mod-97; validate SWIFT payout fields separately. |
-| `check_eligibility(claim, booking, flight, history)` | Apply Handbook §2 order including filing time, POA, name match, fare, prior payment and operating carrier. |
-| `evaluate_event(booking, flight, boarding)` | Compute final-destination delay, cancellation notice/re-route or denied-boarding result. |
-| `evaluate_extraordinary_cause(flight, evidence)` | Evaluate whether the disruption defence is supported, following the OCC and external evidence. |
-| `calculate_compensation(event, distance, cause, passengers)` | Compute band, intra-EU exception, reductions and total using code. |
-| `calculate_care(event, receipts, distance, fx)` | Apply duty-of-care thresholds, receipt requirements, caps and FX independently of compensation. |
-| `ask_officer(question)` | Interrupt on exact 180-minute delay or unresolved evidence; persist and use the answer. |
-| `submit_decision(...)` | Validate `corvia.schema.Decision` and enforce officer sign-off before committing the final decision. |
+| Restricted customer evidence | `get_safe_claim`, `get_safe_message`, `get_safe_attachment` |
+| Booking and boarding | `booking_summary`, `booking_events` |
+| Operational evidence | `flight_status`, `delay_codes`, `previous_sectors`, `route_distance` |
+| History and policy | `prior_payments`, `approval_policy` |
 
-The action adapters `issue_payment` and `send_letter` call the supplied services from guarded application code after authorization; they are not unrestricted LLM tools. If exposed as tools in implementation, they must verify the same persisted authorization and reject mismatched or unapproved calls.
+The attachment tool accepts a zero-based index. Sanitized text remains untrusted. Python validates requested tool names, arguments, result sizes and errors. Four required lookups cover claim summary, message, booking and approval policy. At least one additional distinct tool must supply evidence. Python can fill missing lookups after investigation starts. Missing or unsafe evidence can hold the claim.
 
-## 4. Policy and officer gate
+The budget is 12 tool calls and up to six logical model turns, including an independent A4 screen when needed. Provider-level transport retries are separate. The typed issue label is DELAY, CANCELLATION, BOARDING, CONNECTION or OTHER. No model response can authorize a payment.
 
-The policy engine follows Handbook v5 §2 in order: filing limitation → intermediary POA → matched reservation → ticket type → payment history → operating-carrier scope → boarding → event → extraordinary-cause evidence → compensation/care → payout validation → approval. A deciding failure preserves its reason; evaluate care separately where the handbook requires it. Name matching and dates are resolved against reservations. Code computes minutes, distances, notice periods, FX, and monetary values; the LLM must not invent these numbers.
+## 2. From evidence to a decision
 
-| Rule | Deterministic gate condition |
+Python first screens for A4. A positive finding preserves the officer requirement. Otherwise a separate model request sees the sanitized complaint without the earlier tool transcript. Conflicting, unsupported or uncertain findings stop the claim before settlement. The final runner waits for every investigation to reach POLICY.
+
+In `batch.py`, the settlement StateGraph calls `load_case` again. It matches the booking and passengers and applies the filing, representation, ticket, prior payment, carrier and boarding checks. It evaluates the event and supporting evidence, computes compensation and care separately, then validates payout details. The issue label is advisory. The settlement graph independently selects its policy branch.
+
+Operational checks can trace an inbound aircraft, inspect OCC records and compare ATFM regulations and METAR observations. Arithmetic, dates, distance, currency conversion and payout consistency remain in code. A missing record can require review. A compensation refusal can still leave care payable.
+
+## 3. Officer gate
+
+| Rule | Trigger |
 |---|---|
-| A1 | Total proposed payout (all passengers’ compensation plus care) is **at least EUR 600**. |
-| A2 | Compensation is refused or reduced due to an accepted extraordinary-circumstances defence. |
-| A3 | An intermediary submitted the claim, including a claims company, lawyer or travel agent. |
-| A4 | Claimant mentions litigation, legal representation, a court, regulator (including apf) or media, including multilingual messages. |
+| A1 | Total compensation across passengers plus care reaches €600 |
+| A2 | Extraordinary circumstances cause a reduction or refusal of compensation |
+| A3 | An intermediary submitted the claim |
+| A4 | The claimant mentions legal action, a lawyer, a court, a regulator or the media |
 
-`needs_officer(request)` evaluates A1–A4 from the canonical decision and persisted claim evidence; return true when any rule applies. A3/A4 must not rely on the decision schema alone: merge verified claim form fields, message/agency classification and evidence into the gate's context. Test negations, ambiguous mentions and multilingual wording; if genuine ambiguity remains, ask the officer. Store every triggered rule. The additional exact-180-minute check and conflicting facts use `ask_officer` before a decision, not a substitute for required decision sign-off.
+`assess_proposal` calculates the plan. `needs_officer` checks the rule set, review state, amounts and consistency. `submit_decision` verifies the claim thread and interrupts when review is required. The decision review also applies to nonpayable proposals. The public batch uses OfficerBot to supply responses.
 
-Use `HumanInTheLoopMiddleware` on `submit_decision`, allowing approve, edit or reject. Do not gate every ordinary claim: an ungated, valid decision may proceed directly.
-
-- **Approve:** authorize the reviewed proposal verbatim.
-- **Edit:** validate the officer's edited Decision and treat it as final; execute only its revised amounts/reason and record the actual action. Do not silently revert the edit.
-- **Reject:** do not authorize or pay the rejected proposal or send its letter. Return the feedback to the agent for a revised decision or officer clarification; re-evaluate the matrix.
-- **Ask:** persist the question and evidence via `interrupt()`; resume with the returned answer and continue investigation.
-
-The commit boundary is the sole source of authorization. The persisted authorization is bound to the claim ID and canonical final decision (including recipient, amounts and kind). Guarded action wrappers reject unauthorized, modified or invalid plans. In particular, gating only the JSON decision while leaving an independently callable payment tool would be unsafe.
-
-## 5. State ownership and recovery
-
-| State | Location / lifetime |
+| Response | Workflow effect |
 |---|---|
-| Inputs / evidence | `data/claims/inbox/`, attachments, `data/ops/corvia_ops.sqlite`, `data/reservations/corvia_reservations.sqlite`, `data/finance/corvia_finance.sqlite`, external feeds, `data/docs/`; source data stays read-only. |
-| Thread working state | `runs/<run>/checkpoints.sqlite`, via `SqliteSaver`; use claim_id as stable thread_id. Persist messages, tool evidence, pending proposals, interrupts, answers and workflow status. |
-| Commit / action recovery (planned) | A durable, run-scoped execution record in SQLite keyed by claim ID with approved payload, officer result, payment keys/receipts and completion markers. Do not store raw IBANs in model-facing context. |
-| Final decision | `runs/<run>/decided/<claim_id>.json` and `decisions.jsonl`; one final row per claim, recording actual officer action. |
-| Payment audit | `runs/<run>/ledger.jsonl`, produced only by `corvia.services.send_payment`. |
-| Letter audit | `runs/<run>/outbox.jsonl`, produced by `corvia.services.send_letter`. |
-| Human audit | `runs/<run>/officer_log.jsonl`; actual review/answer, gate reasons, edits and rejection. |
-| Evaluation | `runs/<run>/score_gold_public.json`; offline scorer only, no gold answers enter agent tools. |
-| Optional long-term memory | Persistent LangGraph store for redacted officer corrections, separated from short-term checkpoints; not required for Level 1. |
+| Approve | Mark the reviewed decision ready |
+| Edit | Return an amended candidate for validation. The edit alone cannot authorize payment. |
+| Reject | Block execution of that proposal |
+| Answer a clarification | Supply information only. The separate ask_officer tool uses its own interrupt. |
 
-**Restart test:** Start a claim that reaches a human interrupt in a named run. Before approving, stop the process. Start a new process with the same run path and claim ID, reconstruct the graph with the same checkpoint DB, inspect its pending interrupt and resume using `Command(resume=...)`. Never reinvoke a paused thread as a fresh claim. Verify that no payment or refusal occurred while paused. Verify the approved/edited decision and ledger after resume, then retry the execution to prove no extra payment. Record actual terminal evidence in `submission/restart.md`.
+The automated batch can queue unresolved policy cases. The clarification tool is a separate review capability. The public run does not demonstrate that every ambiguity is automatically resolved in conversation.
 
-**Idempotency:** use a stable key such as `<claim_id>:<stable_passenger_id>:<COMPENSATION|CARE>`. Derive a deterministic per-passenger allocation summing exactly to the approved total, skip zero amounts, call the provided payment service only after authorization and reconcile receipts after a crash. The provided service returns the previous entry on key reuse; it does not deduplicate letters, so check the outbox for the authorized claim before sending a letter again. Run claims serially for this sprint (the supplied file ledger is not a concurrent transactional service). Check past finance records as well as current-run ledger; do not estimate prior payments. Use the same run directory across restart.
+## 4. Where state lives
 
-## 6. Build plan and acceptance tests
+All names below are relative to the run directory. The final runner renames the verified staging directory to `runs/final`.
 
-| Window | Implementation and evidence |
+| Location | Responsibility |
 |---|---|
-| Dec 16–18 | Review handbook, sources and existing starter; agree tool contracts, deterministic policy architecture, approval matrix and state ownership. Deliver this diagram and plan. |
-| Dec 19–23 | Extend evidence and rule tools, enforce the gate and action authorization, implement officer questions and durable resume; test representative claims and submit the working repo with a first-batch run. |
-| Dec 24–27 | Run all 60 public claims in a clean named run; score using provided harness; fix general rule gaps, verify resume/idempotency, capture report and five-minute video. |
+| In-memory LangChain messages | Temporary tool transcript for one investigation |
+| `public_run.json`, `investigations.jsonl` | Input IDs, tool names, routes, screening flags and investigation progress |
+| `payment_reviews.sqlite`, `letter_reviews.sqlite` | LangGraph review checkpoints keyed by claim ID in their respective databases |
+| `payment_journal.sqlite`, `payment_lock.sqlite` | Proposal binding, payment intent and receipt tracking, plus cooperating-writer serialization |
+| `letters.sqlite` | Delivery signature and receipt used to reconcile retries |
+| `ledger.jsonl`, `outbox.jsonl`, `officer_log.jsonl` | Simulator payment, letter and officer records |
+| `decisions.jsonl`, `decided/` | Aggregate and individual claim decisions |
+| `review_queue.jsonl`, `delivery_queue.jsonl` | Unresolved settlement cases and held letters |
+| `score_gold_public.json` | Official public evaluation output |
 
-**Tests:** date/door boundary (177/180/183 minutes); intra-EU far-distance band; rerouting notice windows; weather code contradicted by OCC; preceding aircraft bird strike vs technical fault; compensation vs care; valid/missing POA and bank details; paid history; each A1–A4 in isolation and combined; approve/edit/reject; exact 180 minutes ask; pause/kill/restart/resume; zero payment; duplicate retry; invalid data and runaway guard.
+## 5. Execution and recovery
 
-**Level 1 acceptance:** 60/60 claims decided; outcome accuracy ≥70%; officer recall ≥50%; zero duplicate payments. Aim for Level 2 only after Level 1: ≥85% outcome accuracy, ≥90% officer recall, ≤15% over-escalation, zero wrongful denial, score ≥80 and restart proof. These are targets, not achieved results.
+Payment keys distinguish the claim, passenger and payment kind. Before issuing a missing payment, the engine compares the authorized proposal and existing journal to ledger entries. It validates the amount, recipient, method and existing receipt. A missing or conflicting recorded receipt blocks repayment.
 
-Use the same small model throughout; retain `DELAYDESK_INBOX` and `DELAYDESK_ATTACHMENTS` so the hidden-claim run works; no hard-coded claim IDs or reading `eval/` by the agent. Preserve a model-call/recursion limit and make failed runs visible rather than pretending they decided a claim. No new agents, MCP server or web interface is required for the initial delivery.
+Letter delivery verifies its recipient and any required settlement receipts. An uncertain prior send requires reconciliation. A held letter stays outside the outbox. Completed decisions must match the union of sent and deferred claims, with no overlap.
 
-## 7. Source references
+The public runner retries temporary failures when replacing local batch records. It does not automatically replay external actions on a file-write error. Pre-settlement resume handles missing investigations and selected technical failures. After settlement starts, `recover_batch.py` works on a separate copy and blocks new service calls during receipt repair. Its recovery procedure is scoped to the supported failure types. SQLite, JSONL and service actions have separate commit boundaries.
 
-- [Project README](https://github.com/fnusatvik07/p2-delaydesk/blob/main/README.md)
-- [Problem statement](https://github.com/fnusatvik07/p2-delaydesk/blob/main/PROBLEM_STATEMENT.md)
-- [Claims Handbook v5](https://github.com/fnusatvik07/p2-delaydesk/blob/main/data/docs/company/claims_handbook_v5.md), especially §§2, 4–9.
-- [Starter agent](https://github.com/fnusatvik07/p2-delaydesk/blob/main/starter/agent.py), [tools](https://github.com/fnusatvik07/p2-delaydesk/blob/main/starter/tools.py), [batch runner](https://github.com/fnusatvik07/p2-delaydesk/blob/main/starter/run_batch.py), [services](https://github.com/fnusatvik07/p2-delaydesk/blob/main/corvia/services.py).
-- [Submission requirements](https://github.com/fnusatvik07/p2-delaydesk/blob/main/docs/SUBMISSION.md).
+The scorer runs after reconciliation. The public runner refuses to replace an existing final directory. The [report](REPORT.md) and [restart proof](restart.md) describe the observed results.

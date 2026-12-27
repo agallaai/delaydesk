@@ -1,0 +1,1 @@
+{"claim_id": "CLM-26-10454", "outcome": "NEED_INFO", "reason": "BOOKING_NOT_FOUND", "passengers_compensated": 0, "compensation_eur": 0.0, "care_eur": 0.0, "officer_reviewed": false, "officer_action": null, "evidence": ["Checked filing date against stated flight date", "No matching reservation. Delivery held for verified address."], "letter": null}

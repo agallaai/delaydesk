@@ -1,8 +1,33 @@
+# Python environment
 .venv/
 __pycache__/
 *.pyc
+
+# Secrets
 .env
-runs/
+.env.*
 _private/
+
+# Operating system
 .DS_Store
+Thumbs.db
+
+# Practice scripts
+practice_*.py
+receipt.txt
+
+# Exclude practice runs
+/runs/*
+
+# Include final submission
+!/runs/final/
+
+# Exclude runtime databases from final submission
+/runs/final/*.sqlite
+/runs/final/*.sqlite-*
+/runs/final/*.tmp
+
+# SQLite temporary files
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
